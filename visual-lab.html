@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ULTIMEDES — Visual Lab (演出単体検証ツール)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #0b0f13;
+      color: #f0eee6;
+      font-family: "Hiragino Kaku Gothic ProN", -apple-system, sans-serif;
+    }
+    .lab-root {
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      height: 100vh;
+    }
+    .stage-wrap {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+    .stage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 12px;
+      color: #98a4b0;
+    }
+    .stage-header strong {
+      color: #e5c07b;
+      font-size: 15px;
+      letter-spacing: 0.08em;
+    }
+    #labCanvas {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      border: 1px solid rgba(240, 238, 230, 0.2);
+      border-radius: 6px;
+      display: block;
+    }
+    .controls {
+      background: #141a21;
+      border-left: 1px solid rgba(240, 238, 230, 0.14);
+      padding: 18px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .section-title {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      color: #e5c07b;
+      margin-bottom: 6px;
+    }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    button {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 11.5px;
+      padding: 8px 10px;
+      border-radius: 4px;
+      border: 1px solid rgba(240, 238, 230, 0.22);
+      background: rgba(255, 255, 255, 0.04);
+      color: #f0eee6;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.12s;
+    }
+    button:hover {
+      border-color: #e5c07b;
+      background: rgba(229, 192, 123, 0.14);
+      color: #e5c07b;
+    }
+    button.active {
+      border-color: #e5c07b;
+      background: rgba(229, 192, 123, 0.22);
+      color: #e5c07b;
+    }
+    label.slider-label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 11px;
+      color: #98a4b0;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #e5c07b;
+    }
+  </style>
+</head>
+<body>
+  <div class="lab-root">
+    <div class="stage-wrap">
+      <div class="stage-header">
+        <strong>ULTIMEDES // VISUAL LAB</strong>
+        <span id="labMeta">Phase 1 — Archimedes</span>
+      </div>
+      <canvas id="labCanvas"></canvas>
+    </div>
+
+    <aside class="controls">
+      <div>
+        <div class="section-title">PHASE PRESETS</div>
+        <div class="btn-grid" id="presetBtns">
+          <button data-preset="p1_early" class="active">1A. 幾何学：正6角形（全体作図）</button>
+          <button data-preset="p1_zoom">1B. 幾何学：正196,608角形（無限ズーム）</button>
+          <button data-preset="p2_leibniz">2A. 無限級数：円ほどけ → ライプニッツ</button>
+          <button data-preset="p2_machin">2B. 無限級数：マチンの公式</button>
+          <button data-preset="p3_karatsuba">3A. 高速乗算：カラツバ分割ツリー</button>
+          <button data-preset="p3_fft">3B. 高速乗算：FFT 光の環</button>
+          <button data-preset="p4_chud">4A. 指数爆発：チュドノフスキー階段</button>
+          <button data-preset="p4_gl">4B. 指数爆発：ガウス＝ルジャンドル AGM</button>
+          <button data-preset="p5_ending">5. 終幕：超越数への回帰（自動再生）</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">EVENT JUICE TRIGGERS</div>
+        <div class="btn-row">
+          <button id="trigClick">クリック波紋</button>
+          <button id="trigDigit">桁ロック (+1桁)</button>
+          <button id="trigShift">フェーズ転換</button>
+          <button id="trigUnleash">⚡ UNLEASH 切替</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title">PARAMETERS</div>
+        <label class="slider-label">
+          <span>Step (多角形分割 / 項数): <strong id="valStep">0</strong></span>
+          <input id="rangeStep" type="range" min="0" max="30" step="1" value="0">
+        </label>
+        <label class="slider-label" style="margin-top:10px;">
+          <span>Task Progress: <strong id="valProg">0%</strong></span>
+          <input id="rangeProg" type="range" min="0" max="100" step="1" value="35">
+        </label>
+        <label class="slider-label" style="margin-top:10px;">
+          <span>Ending Progress: <strong id="valEnd">0%</strong></span>
+          <input id="rangeEnd" type="range" min="0" max="100" step="1" value="0">
+        </label>
+      </div>
+
+      <div>
+        <div class="section-title">AUTO SIMULATION</div>
+        <div class="btn-row">
+          <button id="toggleAuto" class="active">進捗自動進行: ON</button>
+          <button id="replayEnding">終幕リプレイ</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+  <script type="module" src="/src/visual/lab.ts"></script>
+</body>
+</html>

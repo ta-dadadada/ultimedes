@@ -1,0 +1,36 @@
+# 脆弱性の修正 PR はスケジュールを待たずに作られる（GitHub 側で Dependabot security updates の有効化が必要）。
+# cooldown は通常の更新だけに効き、公開直後の版を避けて乗っ取られたパッケージの混入を防ぐ。
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns: ["*"]
+      # メジャー更新は破壊的変更を個別に確認できるよう、まとめずに別 PR にする。
+      npm-minor-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # コミット SHA で固定した Actions も、末尾のバージョンコメントごと更新される。
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Tokyo
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

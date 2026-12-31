@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ULTIMEDES — 円周率インクリメンタルゲーム企画書</title>
+  <style>
+    /* =========================================================
+       基本テーマ変数：黒板 × 製図（ドラフティング）× 数学の美
+       ========================================================= */
+    :root {
+      --bg-board: #12171c;
+      --bg-board-light: #192129;
+      --bg-panel: rgba(25, 33, 41, 0.85);
+      --grid-line: rgba(240, 238, 230, 0.045);
+      --grid-major: rgba(240, 238, 230, 0.09);
+
+      --chalk: #f0eee6;
+      --chalk-muted: #98a4b0;
+      --chalk-dim: #5d6a76;
+      --border-subtle: rgba(240, 238, 230, 0.14);
+      --border-strong: rgba(240, 238, 230, 0.32);
+
+      --gold: #e5c07b;
+      --gold-soft: rgba(229, 192, 123, 0.16);
+      --cyan: #7ec8e3;
+      --cyan-soft: rgba(126, 200, 227, 0.14);
+      --coral: #e07a5f;
+      --coral-soft: rgba(224, 122, 95, 0.15);
+      --sage: #81b29a;
+      --sage-soft: rgba(129, 178, 154, 0.15);
+
+      --font-serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+      --font-sans: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #0b0f13;
+      color: var(--chalk);
+      font-family: var(--font-sans);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* =========================================================
+       スライドステージ（16:9 レスポンシブ中央配置）
+       ========================================================= */
+    .deck-viewport {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background: radial-gradient(circle at 50% 45%, #161d24 0%, #0b0f13 100%);
+    }
+
+    .slide {
+      display: none;
+      width: min(96vw, calc(92vh * 16 / 9));
+      height: min(92vh, calc(96vw * 9 / 16));
+      aspect-ratio: 16 / 9;
+      background-color: var(--bg-board);
+      background-image:
+        linear-gradient(var(--grid-major) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+      background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65), inset 0 0 120px rgba(0, 0, 0, 0.35);
+      position: relative;
+      padding: 4.2% 5.2% 5.5%;
+      overflow: hidden;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .slide.active {
+      display: flex;
+      animation: fadeSlide 0.28s ease-out;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 製図用の四隅レジスターマーク */
+    .slide::before, .slide::after {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-color: var(--border-strong);
+      border-style: solid;
+      pointer-events: none;
+    }
+    .slide::before {
+      top: 14px; left: 14px;
+      border-width: 1px 0 0 1px;
+    }
+    .slide::after {
+      bottom: 14px; right: 14px;
+      border-width: 0 1px 1px 0;
+    }
+
+    /* =========================================================
+       ヘッダー・見出し・共通タイポグラフィ
+       ========================================================= */
+    .slide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 12px;
+      margin-bottom: 20px;
+      flex-shrink: 0;
+    }
+
+    .kicker {
+      font-family: var(--font-mono);
+      font-size: clamp(10px, 0.9vw, 13px);
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 4px;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-weight: 600;
+      font-size: clamp(32px, 4vw, 60px);
+      letter-spacing: 0.08em;
+      line-height: 1.15;
+      color: var(--chalk);
+    }
+
+    h2 {
+      font-family: var(--font-serif);
+      font-weight: 600;
+      font-size: clamp(20px, 2.2vw, 32px);
+      letter-spacing: 0.03em;
+      color: var(--chalk);
+      line-height: 1.25;
+    }
+
+    h3 {
+      font-family: var(--font-serif);
+      font-weight: 600;
+      font-size: clamp(14px, 1.3vw, 19px);
+      color: var(--chalk);
+      margin-bottom: 8px;
+    }
+
+    p, li {
+      font-size: clamp(12px, 1.12vw, 16px);
+      line-height: 1.62;
+      color: #d7dce0;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .slide-tag {
+      font-family: var(--font-mono);
+      font-size: clamp(10px, 0.85vw, 12px);
+      color: var(--chalk-muted);
+      letter-spacing: 0.1em;
+    }
+
+    .content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    /* =========================================================
+       レイアウトヘルパー・カード
+       ========================================================= */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      align-items: stretch;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      align-items: stretch;
+    }
+
+    .grid-asymmetric {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 26px;
+      align-items: center;
+    }
+
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      padding: 18px 20px;
+      position: relative;
+    }
+
+    .card.accent-gold { border-top: 2px solid var(--gold); }
+    .card.accent-cyan { border-top: 2px solid var(--cyan); }
+    .card.accent-coral { border-top: 2px solid var(--coral); }
+    .card.accent-sage { border-top: 2px solid var(--sage); }
+
+    .badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: clamp(10px, 0.82vw, 12px);
+      padding: 2px 8px;
+      border-radius: 2px;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+    }
+    .badge-gold { background: var(--gold-soft); color: var(--gold); border: 1px solid rgba(229,192,123,0.35); }
+    .badge-cyan { background: var(--cyan-soft); color: var(--cyan); border: 1px solid rgba(126,200,227,0.35); }
+    .badge-coral { background: var(--coral-soft); color: var(--coral); border: 1px solid rgba(224,122,95,0.35); }
+    .badge-sage { background: var(--sage-soft); color: var(--sage); border: 1px solid rgba(129,178,154,0.35); }
+
+    .chalk-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .chalk-list li {
+      padding-left: 16px;
+      position: relative;
+    }
+    .chalk-list li::before {
+      content: "—";
+      position: absolute;
+      left: 0;
+      color: var(--gold);
+      font-family: var(--font-mono);
+    }
+
+    .highlight-gold { color: var(--gold); font-weight: 600; }
+    .highlight-cyan { color: var(--cyan); font-weight: 600; }
+    .highlight-coral { color: var(--coral); font-weight: 600; }
+    .highlight-sage { color: var(--sage); font-weight: 600; }
+
+    /* =========================================================
+       スライド固有スタイル
+       ========================================================= */
+
+    /* スライド1：タイトル */
+    .title-layout {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      align-items: center;
+      height: 100%;
+      gap: 32px;
+    }
+    .title-pi-digits {
+      font-family: var(--font-mono);
+      font-size: clamp(11px, 1vw, 14px);
+      color: var(--chalk-dim);
+      letter-spacing: 0.14em;
+      margin-bottom: 18px;
+      overflow: hidden;
+      white-space: nowrap;
+      mask-image: linear-gradient(90deg, #000 75%, transparent 100%);
+    }
+    .title-sub {
+      font-size: clamp(14px, 1.45vw, 21px);
+      color: var(--chalk-muted);
+      margin-top: 16px;
+      line-height: 1.65;
+    }
+    .title-meta {
+      margin-top: 32px;
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: clamp(10px, 0.9vw, 13px);
+      color: var(--chalk-muted);
+    }
+    .title-meta span {
+      border-left: 2px solid var(--gold);
+      padding-left: 10px;
+    }
+
+    /* スライド2：挟み撃ちバー */
+    .sandwich-box {
+      margin-top: 16px;
+      background: rgba(11, 15, 19, 0.72);
+      border: 1px dashed var(--border-strong);
+      border-radius: 4px;
+      padding: 16px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .digit-strip {
+      font-family: var(--font-mono);
+      font-size: clamp(18px, 2.2vw, 32px);
+      letter-spacing: 0.08em;
+    }
+    .digit-locked { color: var(--gold); font-weight: 700; }
+    .digit-pending { color: var(--chalk-dim); }
+
+    /* スライド3：数式ボックス */
+    .formula-banner {
+      background: rgba(11, 15, 19, 0.8);
+      border: 1px solid var(--gold);
+      border-radius: 4px;
+      padding: 14px 22px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: clamp(13px, 1.35vw, 20px);
+      color: var(--chalk);
+      margin-bottom: 18px;
+    }
+
+    /* スライド4：計算量バー比較 */
+    .bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 12px;
+    }
+    .bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: clamp(11px, 0.95vw, 14px);
+    }
+    .bar-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 2px;
+    }
+
+    /* スライド5：全体フェーズ表 */
+    .phase-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: clamp(10.5px, 0.96vw, 14px);
+    }
+    .phase-table th {
+      text-align: left;
+      font-family: var(--font-mono);
+      font-size: clamp(10px, 0.85vw, 12px);
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      border-bottom: 1px solid var(--border-strong);
+      padding: 8px 10px;
+      text-transform: uppercase;
+    }
+    .phase-table td {
+      padding: 10px 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: top;
+      line-height: 1.48;
+      color: #dce1e5;
+    }
+    .phase-table tr:last-child td { border-bottom: none; }
+    .phase-num {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--gold);
+      white-space: nowrap;
+    }
+
+    /* スライド6：インタラクティブ多角形デモ */
+    .demo-stage {
+      background: rgba(11, 15, 19, 0.78);
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .demo-controls {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      justify-content: center;
+    }
+    .btn {
+      font-family: var(--font-mono);
+      font-size: clamp(11px, 0.9vw, 13px);
+      padding: 7px 14px;
+      border-radius: 3px;
+      cursor: pointer;
+      border: 1px solid var(--gold);
+      background: var(--gold-soft);
+      color: var(--gold);
+      transition: all 0.15s ease;
+    }
+    .btn:hover {
+      background: var(--gold);
+      color: #12171c;
+    }
+    .btn-ghost {
+      border-color: var(--border-strong);
+      background: transparent;
+      color: var(--chalk-muted);
+    }
+    .btn-ghost:hover {
+      border-color: var(--chalk);
+      color: var(--chalk);
+      background: rgba(255,255,255,0.06);
+    }
+
+    /* スライド7：物理マイルストーンライン */
+    .milestone-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .milestone-pill {
+      background: rgba(229, 192, 123, 0.08);
+      border: 1px solid rgba(229, 192, 123, 0.35);
+      border-radius: 4px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .milestone-digit {
+      font-family: var(--font-mono);
+      font-size: clamp(16px, 1.8vw, 26px);
+      font-weight: 700;
+      color: var(--gold);
+      white-space: nowrap;
+    }
+
+    /* スライド9：UIモックアップ */
+    .mockup-frame {
+      background: #0d1216;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 14px 18px;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      gap: 12px;
+      height: 100%;
+      max-height: 410px;
+      box-shadow: inset 0 0 40px rgba(0,0,0,0.6);
+    }
+    .mockup-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 8px;
+    }
+    .mockup-mid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 14px;
+      align-items: center;
+      min-height: 0;
+    }
+    .mockup-canvas-box {
+      border: 1px dashed var(--border-subtle);
+      border-radius: 4px;
+      height: 100%;
+      min-height: 170px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      background:
+        linear-gradient(var(--grid-line) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    .mockup-bottom {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 10px;
+    }
+    .mockup-upgrade {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border-subtle);
+      border-radius: 3px;
+      padding: 7px 10px;
+      font-size: clamp(10px, 0.85vw, 12px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* =========================================================
+       フッターナビゲーション & 進捗バー
+       ========================================================= */
+    .slide-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 10px;
+      margin-top: 12px;
+      border-top: 1px solid rgba(240,238,230,0.08);
+      font-family: var(--font-mono);
+      font-size: clamp(9.5px, 0.8vw, 11.5px);
+      color: var(--chalk-dim);
+      flex-shrink: 0;
+    }
+
+    .nav-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 20, 26, 0.9);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 14px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      z-index: 100;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--chalk-muted);
+    }
+
+    .nav-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--chalk);
+      cursor: pointer;
+      padding: 3px 9px;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .nav-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--gold);
+    }
+
+    .progress-rail {
+      width: 120px;
+      height: 3px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--gold);
+      transition: width 0.25s ease;
+    }
+
+    /* 目次オーバーレイ */
+    .toc-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 11, 15, 0.88);
+      backdrop-filter: blur(6px);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+    }
+    .toc-overlay.open { display: flex; }
+    .toc-modal {
+      background: var(--bg-board-light);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 28px 32px;
+      width: min(640px, 90vw);
+      max-height: 82vh;
+      overflow-y: auto;
+    }
+    .toc-list {
+      list-style: none;
+      margin-top: 16px;
+      display: grid;
+      gap: 8px;
+    }
+    .toc-item {
+      padding: 10px 14px;
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      gap: 14px;
+      align-items: baseline;
+      transition: border-color 0.15s;
+    }
+    .toc-item:hover { border-color: var(--gold); background: var(--gold-soft); }
+    .toc-item.current { border-color: var(--gold); }
+
+    /* =========================================================
+       印刷 / PDF書き出し対応
+       ========================================================= */
+    @media print {
+      @page { size: 16in 9in; margin: 0; }
+      html, body { height: auto; overflow: visible; background: #12171c; }
+      .deck-viewport { display: block; height: auto; background: none; }
+      .slide {
+        display: flex !important;
+        width: 16in;
+        height: 9in;
+        page-break-after: always;
+        break-after: page;
+        box-shadow: none;
+        border: none;
+      }
+      .nav-bar, .toc-overlay { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="deck-viewport">
+
+  <!-- =========================================================
+       SLIDE 1: 表紙
+       ========================================================= -->
+  <section class="slide active" data-title="表紙：ULTIMEDES">
+    <div class="content">
+      <div class="title-layout">
+        <div>
+          <div class="title-pi-digits">3.1415926535897932384626433832795028841971693993751058209749445923078164062862...</div>
+          <div class="kicker">π APPROXIMATION INCREMENTAL — CONCEPT DECK</div>
+          <h1><span class="highlight-gold">ULTIMEDES</span></h1>
+          <p class="title-sub">
+            多角形近似から超越数へ。<br>
+            計算量と計算機の限界を突破し、1桁ずつ真理に迫る<br>
+            <strong style="color: var(--chalk);">1〜2時間完結・ミニマル数学インクリメンタル</strong>
+          </p>
+          <div class="title-meta">
+            <span>VISUAL：黒板・精密製図</span>
+            <span>CORE：確定桁数＝スコア</span>
+            <span>ENGINE：Ops × FLOPS</span>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:center; align-items:center;">
+          <!-- 表紙用：コンパスと内接・外接多角形の製図SVG -->
+          <svg viewBox="0 0 320 320" width="100%" style="max-width: 310px;">
+            <defs>
+              <radialGradient id="titleGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#e5c07b" stop-opacity="0.16"/>
+                <stop offset="100%" stop-color="#e5c07b" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <circle cx="160" cy="160" r="145" fill="url(#titleGlow)"/>
+            <!-- 補助線 -->
+            <line x1="12" y1="160" x2="308" y2="160" stroke="rgba(240,238,230,0.18)" stroke-dasharray="4 4"/>
+            <line x1="160" y1="12" x2="160" y2="308" stroke="rgba(240,238,230,0.18)" stroke-dasharray="4 4"/>
+            <!-- 外接正6角形 -->
+            <polygon points="275.5,160 217.7,260 102.3,260 44.5,160 102.3,60 217.7,60"
+                     fill="none" stroke="#7ec8e3" stroke-width="1.3" stroke-dasharray="5 3" opacity="0.85"/>
+            <!-- 外接正12角形 -->
+            <polygon points="263.5,160 249.6,211.8 211.8,249.6 160,263.5 108.2,249.6 70.4,211.8 56.5,160 70.4,108.2 108.2,70.4 160,56.5 211.8,70.4 249.6,108.2"
+                     fill="none" stroke="#7ec8e3" stroke-width="1" opacity="0.45"/>
+            <!-- 真円 -->
+            <circle cx="160" cy="160" r="100" fill="none" stroke="#e5c07b" stroke-width="2.2"/>
+            <!-- 内接正6角形 -->
+            <polygon points="260,160 210,246.6 110,246.6 60,160 110,73.4 210,73.4"
+                     fill="rgba(224,122,95,0.08)" stroke="#e07a5f" stroke-width="1.5"/>
+            <!-- 半径ラベル -->
+            <line x1="160" y1="160" x2="210" y2="73.4" stroke="#e5c07b" stroke-width="1.2"/>
+            <circle cx="160" cy="160" r="3" fill="#e5c07b"/>
+            <text x="193" y="114" fill="#e5c07b" font-family="ui-monospace, monospace" font-size="12">r = 1</text>
+            <text x="160" y="176" text-anchor="middle" fill="#f0eee6" font-family="Georgia, serif" font-size="44" opacity="0.95">π</text>
+            <text x="160" y="295" text-anchor="middle" fill="#98a4b0" font-family="ui-monospace, monospace" font-size="10.5">3.0000 &lt; π &lt; 3.4641  [n = 6]</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <div class="slide-footer">
+      <span>ULTIMEDES — CONCEPT DECK</span>
+      <span>[→ / Space] 次へ　[O] 目次　[F] 全画面</span>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SLIDE 2: コンセプト & コア体験
+       ========================================================= -->
+  <section class="slide" data-title="コンセプトとコア体験">
+    <div class="slide-header">
+      <div>
+        <div class="kicker">01 / CONCEPT &amp; CORE EXPERIENCE</div>
+        <h2>数学史のインフレを、黒板の上で追体験する</h2>
+      </div>
+      <div class="slide-tag">SLIDE 02 / 10</div>
+    </div>
+
+    <div class="content">
+      <div class="grid-3">
+        <div class="card accent-gold">
+          <span class="badge badge-gold">VISUAL &amp; TONE</span>
+          <h3>黒板・精密製図の美</h3>
+          <p>余計な装飾を排したダークスレートとチョーク・真鍮色の線画。図形が数式へ、数式が波紋へと変容する静謐な美学。</p>
+        </div>
+        <div class="card accent-cyan">
+          <span class="badge badge-cyan">PLAY STYLE</span>
+          <h3>1〜2時間完結の濃密体験</h3>
+          <p>何日も放置する運用型ではなく、壁にぶつかりパラダイムシフトを何度も起こす短編・濃密型（<em>Universal Paperclips</em> 系）。</p>
+        </div>
+        <div class="card accent-coral">
+          <span class="badge badge-coral">SCORE = DIGITS</span>
+          <h3>正確な確定桁数がすべて</h3>
+          <p>通貨稼ぎではなく、<strong>「誤差が潰れ、真のπの桁が1桁確定した瞬間」</strong>そのものがスコアであり最大の報酬。</p>
+        </div>
+      </div>
+
+      <div class="sandwich-box">
+        <div>
+          <div class="kicker" style="margin-bottom:2px;">CORE FEELING：挟み撃ちによる「確定の瞬間」</div>
+          <p style="font-size: clamp(11px, 1vw, 14px);">
+            内接（下限）と外接（上限）が迫り、両者の数字が一致した瞬間に<strong class="highlight-gold">カチッと桁がロック</strong>される。<br>
+            スロットや金庫のダイヤルが開くような、数学的かつ身体的な快感をコアの手触りにする。
+          </p>
+        </div>
+        <div style="text-align:right; flex-shrink:0;">
+          <div class="mono" style="font-size:12px; color:var(--cyan);">上限：3.141<span style="color:var(--chalk-dim)">873...</span></div>
+          <div class="digit-strip">
+            <span class="digit-locked">3.141</span><span class="digit-pending">592...</span>
+          </div>
+          <div class="mono" style="font-size:12px; color:var(--coral);">下限：3.141<span style="color:var(--chalk-dim)">031...</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>ULTIMEDES</span>
+      <span>02 / 10</span>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SLIDE 3: コアシステム（案①シンプル設計）
+       ========================================================= -->
+  <section class="slide" data-title="コアシステム：Ops × FLOPS のシンプル構造">
+    <div class="slide-header">
+      <div>
+        <div class="kicker">02 / CORE MECHANICS</div>
+        <h2>「FLOPS＝上限」×「確定桁＝解放」のシンプル構造</h2>
+      </div>
+      <div class="slide-tag">SLIDE 03 / 10</div>
+    </div>
+
+    <div class="content">
+      <div class="formula-banner">
+        1ステップの所要時間 ＝ <span class="highlight-coral">必要な基本演算量 (Ops)</span> ÷ <span class="highlight-cyan">計算機の処理能力 (Ops/s ＝ FLOPS)</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="card accent-cyan">
+          <span class="badge badge-cyan">THROUGHPUT（通貨にしない）</span>
+          <h3>FLOPSは「現実的な限界」を定める</h3>
+          <ul class="chalk-list">
+            <li>FLOPS（Ops/s）は消費するお金ではなく、<strong>1秒あたりに処理できる基本演算の上限（馬力）</strong>。</li>
+            <li>ステップの必要 Ops が馬力を大きく上回ると「完了まで400秒…」と現実的な壁にぶつかる。</li>
+            <li>壁を破る手段は2つだけ：<strong>馬力を上げる（計算機）</strong>か、<strong>必要 Ops を削る（数学）</strong>か。</li>
+          </ul>
+        </div>
+
+        <div class="card accent-gold">
+          <span class="badge badge-gold">PROGRESSION（案①：シンプル解放）</span>
+          <h3>確定桁数がそのまま進歩の鍵</h3>
+          <ul class="chalk-list">
+            <li>新しい正確な桁を確定させるたびにマイルストーン達成／<strong>知見（Insight）</strong>を獲得。</li>
+            <li>解放ツリーは<strong>「ハードウェア（Ops/s）」</strong>と<strong>「アルゴリズム（必要Ops削減・収束加速）」</strong>の2本のみ。</li>
+            <li>経済システムを複雑にせず、「計算の壁に挑む純粋さ」に集中できる設計。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>案①採用：余計な通貨を排し、桁の確定と計算量ボトルネックにフォーカス</span>
+      <span>03 / 10</span>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SLIDE 4: 計算量のリアル（1960年 vs 2026年）
+       ========================================================= -->
+  <section class="slide" data-title="計算量のリアル：足し算から積み上がる壁">
+    <div class="slide-header">
+      <div>
+        <div class="kicker">03 / COMPUTATIONAL COMPLEXITY</div>
+        <h2>「足し算」を最小単位とすると、演算の重みが見える</h2>
+      </div>
+      <div class="slide-tag">SLIDE 04 / 10</div>
+    </div>
+
+    <div class="content">
+      <div class="grid-2">
+        <div class="card accent-coral">
+          <span class="badge badge-coral">OPERATION COST MODEL</span>
+          <h3>1桁の加減算（1 Op）から積み上がるコスト</h3>
+          <p style="margin-bottom:12px;">扱う精度が <strong>D 桁</strong> になるだけで、単純な割り算や平方根の計算量は劇的に膨らむ。</p>
+
+          <div class="bar-row">
+            <div class="bar-label"><span>多倍長の加減算</span><span class="mono highlight-sage">O(D) Ops</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:12%; background:var(--sage);"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label"><span>多倍長の乗算（筆算）</span><span class="mono highlight-gold">O(D²) Ops</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:52%; background:var(--gold);"></div></div>
+          </div>
+          <div class="bar-row">
+            <div class="bar-label"><span>除算・平方根（ニュートン法反復）</span><span class="mono highlight-coral">数倍〜数十倍 × O(D²)</span></div>
+            <div class="bar-track"><div class="bar-fill" style="width:94%; background:var(--coral);"></div></div>
+          </div>
+          <p style="font-size:clamp(10.5px,0.9vw,13px); color:var(--chalk-muted); margin-top:10px;">
+            ※ ここに <strong>カラツバ法 O(D<sup>1.58</sup>)</strong> や <strong>FFT乗算 O(D log D)</strong> を導入すると、同じ計算機のまま世界が一変する。
+          </p>
+        </div>
+
+        <div class="card accent-cyan">
+          <span class="badge badge-cyan">HARDWARE × ALGORITHM</span>
+          <h3>1960年の計算機 vs 2026年のMacBook Air</h3>
+          <ul class="chalk-list" style="margin-top:8px;">
+            <li><strong>同じアルゴリズムでも</strong>、1960年メインフレーム（~10⁵ Ops/s）と2026年ラップトップ（~10¹² Ops/s）では<strong>約1,000万倍</strong>の差。現実的に到達できる桁数がまるで違う。</li>
+            <li><strong>しかし力技にも限界がある</strong>：多角形近似（1桁増やすのに計算が指数増加）は、2026年のマシンで殴っても百桁に届かず詰む。</li>
+            <li><strong>逆転の快感</strong>：1960年の遅い計算機でも、アルゴリズムを「級数」や「二次収束」に変えた瞬間、最新マシン＋多角形を軽々抜き去る！</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>「計算機の馬力」と「アルゴリズムの知性」のシーソーゲーム</span>
+      <span>04 / 10</span>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SLIDE 5: 全体フェーズ構成（ロードマップ）
+       ========================================================= -->
+  <section class="slide" data-title="全体フェーズ構成（1〜2時間ロードマップ）">
+    <div class="slide-header">
+      <div>
+        <div class="kicker">04 / PHASE ROADMAP (1–2 HOURS)</div>
+        <h2>壁とブレイクスルーで進む、全5フェーズ構成</h2>
+      </div>
+      <div class="slide-tag">SLIDE 05 / 10</div>
+    </div>
+
+    <div class="content">
+      <table class="phase-table">
+        <thead>
+          <tr>
+            <th>Phase</th>
+            <th>時間 / 桁数</th>
+            <th>π アルゴリズム</th>
+            <th>計算機の時代（Ops/s）</th>
+            <th>ぶつかる「壁」→ 転換</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="phase-num">Phase 1<br><span style="color:var(--chalk);font-weight:400;">幾何学</span></td>
+            <td class="mono">0–20m<br><strong class="highlight-gold">0 → 35桁</strong></td>
+            <td>多角形近似<br>（内接・外接の挟み撃ち）</td>
+            <td>手計算 → そろばん → 助手・対数表<br><span class="mono" style="color:var(--cyan);">1 〜 10³ Ops/s</span></td>
+            <td>毎回の<strong>平方根計算</strong>が爆発（ルドルフの壁）→ 図形を捨て数式へ</td>
+          </tr>
+          <tr>
+            <td class="phase-num">Phase 2<br><span style="color:var(--chalk);font-weight:400;">無限級数</span></td>
+            <td class="mono">20–45m<br><strong class="highlight-gold">35 → 1,000桁</strong></td>
+            <td>ライプニッツ → オイラー変換 → マチンの公式</td>
+            <td>歯車計算機 → リレー式 → ENIAC<br><span class="mono" style="color:var(--cyan);">10³ 〜 10⁶ Ops/s</span></td>
+            <td>桁数 D の2乗で重くなる<strong>筆算乗算 O(D²)</strong> が停滞 → 乗算革命へ</td>
+          </tr>
+          <tr>
+            <td class="phase-num">Phase 3<br><span style="color:var(--chalk);font-weight:400;">高速乗算</span></td>
+            <td class="mono">45–70m<br><strong class="highlight-gold">10³ → 10⁶桁</strong></td>
+            <td>高次マチン系 ＋<br><strong>カラツバ法 → FFT乗算</strong></td>
+            <td>1960年メインフレーム → 初期PC<br><span class="mono" style="color:var(--cyan);">10⁶ 〜 10¹⁰ Ops/s</span></td>
+            <td>1項あたりの桁増分が一定（<strong>線形収束の天井</strong>）→ 二次収束へ</td>
+          </tr>
+          <tr>
+            <td class="phase-num">Phase 4<br><span style="color:var(--chalk);font-weight:400;">指数爆発</span></td>
+            <td class="mono">70–95m<br><strong class="highlight-gold">10⁶ → 10¹⁰+桁</strong></td>
+            <td>ラマヌジャン / チュドノフスキー → <strong>ガウス＝ルジャンドル法</strong></td>
+            <td><strong>2026年ラップトップ</strong> → スパコン → 分散計算<br><span class="mono" style="color:var(--cyan);">10¹² 〜 10¹⁸+ Ops/s</span></td>
+            <td>1回で桁数が<strong>2倍</strong>に爆増。それでも「終わり」が来ない</td>
+          </tr>
+          <tr>
+            <td class="phase-num">Phase 5<br><span style="color:var(--chalk);font-weight:400;">終幕</span></td>
+            <td class="mono">95–105m<br><strong class="highlight-gold">∞（記号化）</strong></td>
+            <td><strong>超越性の証明 / 記号 π の定義</strong></td>
+            <td>（計算の停止）</td>
+            <td>無数の数字が収束し、真円と1文字の「<strong>π</strong>」へ回帰</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="slide-footer">
+      <span>各フェーズ約20〜25分で「壁 → 発見 → 爆発的加速」のサイクルを完結</span>
+      <span>05 / 10</span>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SLIDE 6: Phase 1 詳細 ＋ インタラクティブ多角形デモ
+       ========================================================= -->
+  <section class="slide" data-title="Phase 1：幾何学の時代（インタラクティブ体験）">
+    <div class="slide-header">
+      <div>
+        <div class="kicker">05 / PHASE 1 DEEP DIVE (0 → 35 DIGITS)</div>
+        <h2>幾何学の時代：挟み撃ちと「無限ズーム」の美学</h2>
+      </div>
+      <div class="slide-tag">SLIDE 06 / 10</div>
+    </div>
+
+    <div class="content">
+      <div class="grid-asymmetric">
+        <div style="display:flex; flex-direction:column; gap:14px;">
+          <div class="card accent-gold">
+            <h3>序盤の手触り（アルキメデスの方法）</h3>
+            <ul class="chalk-list">
+              <li>正6角形からスタート。最初は手動クリックで基本演算（Ops）を進め、正12角形を引いた瞬間に<strong>「3.」が確定</strong>。</li>
+              <li>「反復筆算」「対称性の利用」「助手」「対数表」を解放して自動化・高速化。</li>
+            </ul>
+          </div>
+          <div class="card accent-cyan">
+            <h3>演出のキモ：円のフチの「無限ズーム」</h3>
+            <p>正96角形を超えると全体像はただの円に見えるため、カメラが円のフチへ <strong>10倍 → 10⁴倍 → 10¹²倍</strong> と自動ズーム。ミクロの世界で折れ線が円弧に迫り続ける製図の美しさを維持する。</p>
+          </div>
+          <div class="card accent-coral">
+            <h3>ルドルフの壁（35桁で限界）</h3>
+            <p>辺を2倍にするたび高精度な<strong>平方根の開平計算</strong>が必要。1桁増やすコストが跳ね上がり、「図形を描く限界」を体感して Phase 2 へ。</p>
+          </div>
+        </div>
+
+        <!-- インタラクティブ多角形近似ミニデモ -->
+        <div class="demo-stage">
+          <div class="mono" style="font-size:11px; color:var(--gold); letter-spacing:0.12em;">INTERACTIVE PREVIEW</div>
+          <svg id="polySvg" viewBox="0 0 240 240" width="205" height="205">
+            <line x1="10" y1="120" x2="230" y2="120" stroke="rgba(240,238,230,0.12)" stroke-dasharray="3 3"/>
+            <line x1="120" y1="10" x2="120" y2="230" stroke="rgba(240,238,230,0.12)" stroke-dasharray="3 3"/>
+            <polygon id="outerPoly" fill="none" stroke="#7ec8e3" stroke-width="1.3" stroke-dasharray="4 2"/>
+            <circle cx="120" cy="120" r="84" fill="none" stroke="#e5c07b" stroke-width="1.8"/>
+            <polygon id="innerPoly" fill="rgba(224,122,95,0.12)" stroke="#e07a5f" stroke-width="1.5"/>
+          </svg>
+          <div style="width:100%; font-family:var(--font-mono); font-size:12px; line-height:1.55; text-align:center;">
+            <div style="color:var(--chalk-muted);">正 <strong id="polyN" style="color:var(--chalk);">6</strong> 角形　|　確定：<strong id="polyLocked" style="color:var(--gold);">—</strong></div>
+            <div style="color:var(--coral);">下限: <span id="polyLow">3.00000000</span></div>
+            <div style="color:var(--cyan);">上限: <span id="polyHigh">3.46410162</span></div>
+            <div style="color:var(--chalk-dim); font-size:11px;">次ステップ目安: <span id="polyOps">36 Ops</span></div>
+          </div>
+          <div class="demo-controls">
+            <button class="btn" id="btnDouble" type="button">辺を2倍にする (×2)</button>
+            <button class="btn btn-ghost" id="btnResetPoly" type="button">リセット</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>右側のデモボタンで実際に正6角形→12,288角形までの挟み撃ちと桁確定を確認できます</span>
+      <span>06 / 10</span>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SLIDE 7: Phase 2 & 3（級数・高速乗算・物理限界の通過）
+       ========================================================= -->
+  <section class="slide" data-title="Phase 2 & 3：級数収束と高速乗算革命">
+    <div class="slide-header">
+      <div>
+        <div class="kicker">06 / PHASE 2 &amp; 3 (35 → 1,000,000 DIGITS)</div>
+        <h2>円が数式へほどけ、掛け算そのものが進化する</h2>
+      </div>
+      <div class="slide-tag">SLIDE 07 / 10</div>
+    </div>
+
+    <div class="content">
+      <div class="grid-2">
+        <div class="card accent-gold">
+          <span class="badge badge-gold">PHASE 2：無限級数（35 → 1,000桁）</span>
+          <h3>振動しながら収束する波</h3>
+          <p style="margin-bottom:10px;">図形がスッとほどけて数直線になり、項を足すたびに上下に振動しながら <strong>π</strong> へ吸い込まれるグラフへ画面が転換。</p>
+          <!-- 振動収束SVG -->
+          <svg viewBox="0 0 320 78" width="100%" style="background:rgba(11,15,19,0.65); border:1px solid var(--border-subtle); border-radius:3px; margin-bottom:8px;">
+            <line x1="10" y1="39" x2="310" y2="39" stroke="#e5c07b" stroke-width="1" stroke-dasharray="4 3"/>
+            <polyline fill="none" stroke="#7ec8e3" stroke-width="1.6"
+                      points="18,12 52,66 86,21 120,54 154,29 188,47 222,34 256,42 290,38 308,39"/>
+            <text x="275" y="28" fill="#e5c07b" font-family="ui-monospace,monospace" font-size="10">y = π</text>
+          </svg>
+          <p style="font-size:clamp(10.5px,0.92vw,13px); color:var(--chalk-muted);">
+            ライプニッツ級数 → オイラー変換 → <strong>マチンの公式</strong>。歯車計算機から ENIAC へ。
+          </p>
+        </div>
+
+        <div class="card accent-cyan">
+          <span class="badge badge-cyan">PHASE 3：高速乗算（1,000 → 100万桁）</span>
+          <h3>アルゴリズムが計算機の壁を破壊する</h3>
+          <p style="margin-bottom:10px;">1,000桁を超えると<strong>筆算乗算 O(D²)</strong> の重みが限界に。ここで乗算そのものを革新する。</p>
+          <ul class="chalk-list">
+            <li><strong>カラツバ法 O(D<sup>1.58</sup>)</strong>：分割統治で乗算回数を劇的に削減。</li>
+            <li><strong>FFT乗算 O(D log D)</strong>：数を波（フーリエ変換）にして掛ける。黒板に光の幾何学環が展開し、同じ1960年計算機でも計算バーが一気に爆速化！</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- 現実の物理スケールを静かに通過する演出 -->
+      <div class="milestone-strip">
+        <div class="milestone-pill">
+          <div class="milestone-digit">39桁</div>
+          <div style="font-size:clamp(10.5px,0.9vw,13px); color:#dce1e5;">
+            <strong class="highlight-gold">水素原子の精度</strong><br>
+            観測可能な宇宙の円周を、水素原子1個の誤差以内で描ける。
+          </div>
+        </div>
+        <div class="milestone-pill">
+          <div class="milestone-digit">62桁</div>
+          <div style="font-size:clamp(10.5px,0.9vw,13px); color:#dce1e5;">
+            <strong class="highlight-gold">プランク長の精度</strong><br>
+            物理宇宙の最小単位に到達。<strong>物理的にはもう完全な円</strong>。
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>中盤であっさり「宇宙を描くのに必要な精度」を超え、純粋な数学の探究へ</span>
+      <span>07 / 10</span>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SLIDE 8: Phase 4 & 5（指数爆発とエンディング）
+       ========================================================= -->
+  <section class="slide" data-title="Phase 4 & 5：指数爆発と超越数への回帰">
+    <div class="slide-header">
+      <div>
+        <div class="kicker">07 / PHASE 4 &amp; ENDING (10⁶ → 10¹⁰+ → ∞)</div>
+        <h2>倍々ゲームの果てに、たった一文字の「π」へ帰る</h2>
+      </div>
+      <div class="slide-tag">SLIDE 08 / 10</div>
+    </div>
+
+    <div class="content">
+      <div class="grid-2">
+        <div class="card accent-cyan">
+          <span class="badge badge-cyan">PHASE 4：指数爆発の時代</span>
+          <h3>1ステップで確定桁数が「2倍」になる快感</h3>
+          <ul class="chalk-list">
+            <li><strong>ラマヌジャン / チュドノフスキー公式</strong>：1項計算するだけで一気に14桁進む衝撃。</li>
+            <li><strong>ガウス＝ルジャンドル法（二次収束）</strong>：1回反復するたびに確定桁数が 100万 → 200万 → 400万 → 800万… と倍増し、数字が黒板を滝のように流れ落ちる。</li>
+            <li><strong>時代対比ロマン</strong>：黒板の隅に「<em>現在の2026年ラップトップ相当でPhase 1の多角形を回した場合の限界</em>」を並走表示し、数学の凄みを静かに伝える。</li>
+          </ul>
+        </div>
+
+        <div class="card accent-gold" style="display:flex; flex-direction:column; justify-content:space-between;">
+          <div>
+            <span class="badge badge-gold">PHASE 5：ENDING『超越数への回帰』</span>
+            <h3>終わりのない旅の、美しい着地</h3>
+            <p style="margin-bottom:12px;">
+              100億桁を超えても、宇宙の限界を超えても、円周率の「最後の桁」は永遠に現れない。
+            </p>
+            <p>
+              最後にアンロックされる究極の研究が<strong class="highlight-gold">「超越性の証明 / 記号 π の定義」</strong>。
+            </p>
+          </div>
+          <div style="margin-top:14px; padding:14px; background:rgba(11,15,19,0.82); border:1px solid var(--gold); border-radius:4px; text-align:center;">
+            <div style="font-size:11px; font-family:var(--font-mono); color:var(--chalk-muted); margin-bottom:4px;">FINAL SEQUENCE</div>
+            <div style="font-family:var(--font-serif); font-size:clamp(13px,1.2vw,17px); color:var(--chalk);">
+              画面を埋め尽くす無数の数字が中心へ吸い込まれ、<br>
+              静かな黒板に<strong class="highlight-gold">1つの真円と「π」の1文字</strong>だけが残って完。
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>1〜2時間遊んだあとに「数学って美しいな」と余韻が残るエンディング</span>
+      <span>08 / 10</span>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SLIDE 9: 画面レイアウト案（UIモックアップ）
+       ========================================================= -->
+  <section class="slide" data-title="画面レイアウト案（UIモックアップ）">
+    <div class="slide-header">
+      <div>
+        <div class="kicker">08 / UI WIREFRAME MOCKUP</div>
+        <h2>黒板1枚で完結する、静謐なゲーム画面構成</h2>
+      </div>
+      <div class="slide-tag">SLIDE 09 / 10</div>
+    </div>
+
+    <div class="content">
+      <div class="mockup-frame">
+        <!-- 上部：確定桁数ヘッダー -->
+        <div class="mockup-top">
+          <div>
+            <span class="mono" style="font-size:11px; color:var(--chalk-muted);">VERIFIED DIGITS：</span>
+            <span class="mono highlight-gold" style="font-size:clamp(15px,1.6vw,22px);">3.1415926535</span><span class="mono" style="color:var(--chalk-dim); font-size:clamp(15px,1.6vw,22px);">897...</span>
+          </div>
+          <div class="mono" style="font-size:11.5px; display:flex; gap:16px;">
+            <span>確定：<strong class="highlight-gold">10 桁</strong></span>
+            <span>知見：<strong class="highlight-sage">4 Insight</strong></span>
+            <span>Phase <strong style="color:var(--chalk);">1 / 5</strong></span>
+          </div>
+        </div>
+
+        <!-- 中央：幾何学ビュー + 計算量ステータス -->
+        <div class="mockup-mid">
+          <div class="mockup-canvas-box">
+            <span class="mono" style="position:absolute; top:8px; left:10px; font-size:10px; color:var(--chalk-muted);">ZOOM: ×12,800 (円弧拡大中)</span>
+            <svg viewBox="0 0 280 140" width="90%" height="90%">
+              <!-- 拡大された円弧と折れ線イメージ -->
+              <path d="M 15 110 Q 140 25 265 110" fill="none" stroke="#e5c07b" stroke-width="2"/>
+              <polyline points="15,110 77,74 140,67 203,74 265,110" fill="none" stroke="#e07a5f" stroke-width="1.3"/>
+              <polyline points="15,103 77,64 140,58 203,64 265,103" fill="none" stroke="#7ec8e3" stroke-width="1.3" stroke-dasharray="4 3"/>
+              <circle cx="140" cy="67" r="2.5" fill="#e07a5f"/>
+              <circle cx="140" cy="58" r="2.5" fill="#7ec8e3"/>
+              <text x="140" y="128" text-anchor="middle" fill="#98a4b0" font-family="ui-monospace,monospace" font-size="10">正 196,608 角形  |  誤差 ε = 2.4 × 10⁻¹¹</text>
+            </svg>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:8px; font-family:var(--font-mono); font-size:clamp(10px,0.85vw,12px);">
+            <div style="border:1px solid var(--border-subtle); padding:10px; border-radius:4px; background:rgba(255,255,255,0.02);">
+              <div style="color:var(--gold); margin-bottom:4px;">NEXT STEP：正 393,216 角形</div>
+              <div style="color:var(--chalk-muted);">平方根×1 ＋ 除算×2 ＋ 乗算×3</div>
+              <div style="margin-top:6px;">必要量：<strong class="highlight-coral">48,200 Ops</strong></div>
+              <div>現在出力：<strong class="highlight-cyan">420 Ops/s</strong> <span style="color:var(--chalk-dim);">(助手+対数表)</span></div>
+              <div style="margin-top:8px; height:6px; background:rgba(255,255,255,0.08); border-radius:2px; overflow:hidden;">
+                <div style="width:62%; height:100%; background:var(--gold);"></div>
+              </div>
+              <div style="display:flex; justify-content:space-between; margin-top:4px; font-size:10px; color:var(--chalk-dim);">
+                <span>62% (29,884 / 48,200)</span>
+                <span>残 43.6s</span>
+              </div>
+            </div>
+            <div style="text-align:center; padding:6px; border:1px solid var(--gold); border-radius:3px; color:var(--gold); background:var(--gold-soft);">
+              [ クリックで手動演算 +12 Ops ]
+            </div>
+          </div>
+        </div>
+
+        <!-- 下部：2系統だけのシンプル解放パネル -->
+        <div class="mockup-bottom">
+          <div>
+            <div class="mono" style="font-size:10px; color:var(--cyan); margin-bottom:6px; letter-spacing:0.1em;">HARDWARE（Ops/s 上限強化）</div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <div class="mockup-upgrade">
+                <span>歯車計算機（パスカリーヌ） <strong class="highlight-cyan">→ 2,400 Ops/s</strong></span>
+                <span class="mono highlight-sage">3 Insight</span>
+              </div>
+              <div class="mockup-upgrade" style="opacity:0.55;">
+                <span>階差機関（バベッジ） <strong class="highlight-cyan">→ 15,000 Ops/s</strong></span>
+                <span class="mono">15桁で解放</span>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <div class="mono" style="font-size:10px; color:var(--gold); margin-bottom:6px; letter-spacing:0.1em;">ALGORITHM（計算量削減・革新）</div>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <div class="mockup-upgrade">
+                <span>ニュートン開平の最適化 <strong class="highlight-gold">平方根コスト -40%</strong></span>
+                <span class="mono highlight-sage">2 Insight</span>
+              </div>
+              <div class="mockup-upgrade" style="border-color:rgba(229,192,123,0.4);">
+                <span>[転換] 幾何学の放棄：無限級数</span>
+                <span class="mono highlight-gold">35桁で解放</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>1画面で「美しさ」「今の壁（Ops内訳）」「次の打ち手（2系統）」が直感的に見える構成</span>
+      <span>09 / 10</span>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       SLIDE 10: 今後のステップ & 検討ポイント
+       ========================================================= -->
+  <section class="slide" data-title="今後のステップと検討ポイント">
+    <div class="slide-header">
+      <div>
+        <div class="kicker">09 / NEXT STEPS &amp; OPEN QUESTIONS</div>
+        <h2>次に詰めるポイントとプロトタイプへの道筋</h2>
+      </div>
+      <div class="slide-tag">SLIDE 10 / 10</div>
+    </div>
+
+    <div class="content">
+      <div class="grid-2">
+        <div class="card accent-gold">
+          <span class="badge badge-gold">OPEN QUESTIONS</span>
+          <h3>さらに詰めたい設計ポイント</h3>
+          <ul class="chalk-list">
+            <li><strong>Phase 1 の到達目標桁数</strong>：史実どおり35桁にするか、テンポ重視で15〜20桁で級数へ移るか？</li>
+            <li><strong>演算の「リアルさ」の塩梅</strong>：実際の多倍長計算を裏で走らせるか、計算量モデル（式）＋本物のπデータ参照で60fpsの軽快さと正確さを両立させるか？</li>
+            <li><strong>音（SE）と触覚</strong>：チョークの筆記音、桁が確定する瞬間の澄んだベル／メトロノーム音、倍増時の和音。</li>
+          </ul>
+        </div>
+
+        <div class="card accent-sage">
+          <span class="badge badge-sage">ACTION PLAN</span>
+          <h3>おすすめの進め方</h3>
+          <ul class="chalk-list">
+            <li><strong>Step 1（設計確定）</strong>：各フェーズのアップグレード一覧と計算量カーブ（1〜2時間のペーシング表）を設計。</li>
+            <li><strong>Step 2（縦切りプロトタイプ）</strong>：まずは <strong>Phase 1（多角形近似＋無限ズーム＋Ops内訳）</strong> だけをWebアプリで動かして「気持ちよさ」を検証！</li>
+            <li><strong>Step 3（全フェーズ実装）</strong>：Phase 2〜5 の画面転換・演出・エンディングを組み込んで完成へ。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div style="margin-top:22px; text-align:center; font-family:var(--font-serif); font-size:clamp(14px,1.4vw,20px); color:var(--gold);">
+        「まずは Phase 1（多角形近似と無限ズーム）の動くプロトタイプから作ってみますか？」
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>ULTIMEDES — END OF DECK</span>
+      <span>10 / 10</span>
+    </div>
+  </section>
+
+</div>
+
+<!-- フローティングナビゲーション -->
+<nav class="nav-bar" aria-label="スライド操作">
+  <button class="nav-btn" id="prevBtn" type="button" title="前のスライド (←)">← Prev</button>
+  <div class="progress-rail"><div class="progress-fill" id="progressFill"></div></div>
+  <span id="pageIndicator" style="min-width:46px; text-align:center;">1 / 10</span>
+  <button class="nav-btn" id="nextBtn" type="button" title="次のスライド (→)">Next →</button>
+  <button class="nav-btn" id="tocBtn" type="button" title="目次 (O)">目次</button>
+  <button class="nav-btn" id="fsBtn" type="button" title="全画面 (F)">全画面</button>
+</nav>
+
+<!-- 目次モーダル -->
+<div class="toc-overlay" id="tocOverlay">
+  <div class="toc-modal">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <h3>スライド一覧</h3>
+      <button class="btn btn-ghost" id="closeToc" type="button">閉じる (Esc)</button>
+    </div>
+    <ul class="toc-list" id="tocList"></ul>
+  </div>
+</div>
+
+<script>
+  // =========================================================
+  // スライドナビゲーション制御
+  // =========================================================
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const totalSlides = slides.length;
+  let currentIndex = 0;
+
+  const progressFill = document.getElementById('progressFill');
+  const pageIndicator = document.getElementById('pageIndicator');
+  const tocOverlay = document.getElementById('tocOverlay');
+  const tocList = document.getElementById('tocList');
+
+  function renderToc() {
+    tocList.innerHTML = '';
+    slides.forEach((slide, idx) => {
+      const li = document.createElement('li');
+      li.className = 'toc-item' + (idx === currentIndex ? ' current' : '');
+      li.innerHTML = `<span class="mono highlight-gold">${String(idx + 1).padStart(2, '0')}</span><span>${slide.dataset.title || ''}</span>`;
+      li.addEventListener('click', () => {
+        goToSlide(idx);
+        tocOverlay.classList.remove('open');
+      });
+      tocList.appendChild(li);
+    });
+  }
+
+  function goToSlide(index) {
+    const clamped = Math.max(0, Math.min(totalSlides - 1, index));
+    slides[currentIndex].classList.remove('active');
+    currentIndex = clamped;
+    slides[currentIndex].classList.add('active');
+
+    progressFill.style.width = `${((currentIndex + 1) / totalSlides) * 100}%`;
+    pageIndicator.textContent = `${currentIndex + 1} / ${totalSlides}`;
+    history.replaceState(null, '', `#${currentIndex + 1}`);
+    renderToc();
+  }
+
+  // URLハッシュから初期スライドを復元
+  const initialHash = parseInt(location.hash.replace('#', ''), 10);
+  if (!isNaN(initialHash) && initialHash >= 1 && initialHash <= totalSlides) {
+    goToSlide(initialHash - 1);
+  } else {
+    goToSlide(0);
+  }
+
+  document.getElementById('prevBtn').addEventListener('click', () => goToSlide(currentIndex - 1));
+  document.getElementById('nextBtn').addEventListener('click', () => goToSlide(currentIndex + 1));
+  document.getElementById('tocBtn').addEventListener('click', () => tocOverlay.classList.toggle('open'));
+  document.getElementById('closeToc').addEventListener('click', () => tocOverlay.classList.remove('open'));
+  tocOverlay.addEventListener('click', (e) => {
+    if (e.target === tocOverlay) tocOverlay.classList.remove('open');
+  });
+
+  document.getElementById('fsBtn').addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    // ボタン操作の妨げにならないようにしつつキーボードショートカットを処理
+    if (e.key === 'Escape') {
+      tocOverlay.classList.remove('open');
+      return;
+    }
+    if (tocOverlay.classList.contains('open')) return;
+
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) {
+      if (e.target.tagName === 'BUTTON') return;
+      e.preventDefault();
+      goToSlide(currentIndex + 1);
+    } else if (['ArrowLeft', 'PageUp'].includes(e.key)) {
+      e.preventDefault();
+      goToSlide(currentIndex - 1);
+    } else if (e.key === 'Home') {
+      goToSlide(0);
+    } else if (e.key === 'End') {
+      goToSlide(totalSlides - 1);
+    } else if (e.key === 'o' || e.key === 'O') {
+      tocOverlay.classList.toggle('open');
+    } else if (e.key === 'f' || e.key === 'F') {
+      document.getElementById('fsBtn').click();
+    }
+  });
+
+  // =========================================================
+  // スライド6用：インタラクティブ多角形近似ミニデモ
+  // =========================================================
+  const outerPoly = document.getElementById('outerPoly');
+  const innerPoly = document.getElementById('innerPoly');
+  const polyNEl = document.getElementById('polyN');
+  const polyLowEl = document.getElementById('polyLow');
+  const polyHighEl = document.getElementById('polyHigh');
+  const polyLockedEl = document.getElementById('polyLocked');
+  const polyOpsEl = document.getElementById('polyOps');
+
+  let polySides = 6;
+  const cx = 120, cy = 120, radius = 84;
+
+  function buildPolygonPoints(sides, r) {
+    const pts = [];
+    // 描画が重くなりすぎないように視覚頂点数は上限192に制限
+    const drawSides = Math.min(sides, 192);
+    for (let i = 0; i < drawSides; i++) {
+      const angle = (Math.PI * 2 * i) / drawSides - Math.PI / 2;
+      const x = cx + r * Math.cos(angle);
+      const y = cy + r * Math.sin(angle);
+      pts.push(`${x.toFixed(2)},${y.toFixed(2)}`);
+    }
+    return pts.join(' ');
+  }
+
+  function findLockedPrefix(lowStr, highStr) {
+    let prefix = '';
+    for (let i = 0; i < Math.min(lowStr.length, highStr.length); i++) {
+      if (lowStr[i] === highStr[i]) {
+        prefix += lowStr[i];
+      } else {
+        break;
+      }
+    }
+    return prefix.endsWith('.') ? prefix.slice(0, -1) : (prefix || '—');
+  }
+
+  function updatePolyDemo() {
+    const low = polySides * Math.sin(Math.PI / polySides);
+    const high = polySides * Math.tan(Math.PI / polySides);
+    const outerR = radius / Math.cos(Math.PI / polySides);
+
+    innerPoly.setAttribute('points', buildPolygonPoints(polySides, radius));
+    outerPoly.setAttribute('points', buildPolygonPoints(polySides, Math.min(outerR, 114)));
+
+    const lowStr = low.toFixed(8);
+    const highStr = high.toFixed(8);
+    const locked = findLockedPrefix(lowStr, highStr);
+
+    // 必要Opsの雰囲気値（桁が増えるごとに開平計算が急増するイメージ）
+    const step = Math.round(Math.log2(polySides / 6));
+    const estOps = Math.round(36 * Math.pow(3.8, step));
+
+    polyNEl.textContent = polySides.toLocaleString();
+    polyLowEl.textContent = lowStr;
+    polyHighEl.textContent = highStr;
+    polyLockedEl.textContent = locked;
+    polyOpsEl.textContent = `${estOps.toLocaleString()} Ops`;
+  }
+
+  const btnDouble = document.getElementById('btnDouble');
+  const maxPolySides = 6 * Math.pow(2, 11);
+
+  btnDouble.addEventListener('click', () => {
+    if (polySides < maxPolySides) {
+      polySides *= 2;
+      updatePolyDemo();
+      if (polySides >= maxPolySides) {
+        btnDouble.textContent = 'デモ上限 (12,288角形)';
+        btnDouble.style.opacity = '0.5';
+      }
+    }
+  });
+
+  document.getElementById('btnResetPoly').addEventListener('click', () => {
+    polySides = 6;
+    btnDouble.textContent = '辺を2倍にする (×2)';
+    btnDouble.style.opacity = '1';
+    updatePolyDemo();
+  });
+
+  updatePolyDemo();
+</script>
+</body>
+</html>
