@@ -34,9 +34,11 @@ CI では Node.js 24 と Go 1.27.5 を使用する。Go 1.24 以降の `lib/wasm
 npm ci
 npm run test:wasm
 npm test
-npm run check:cloudflare  # 本番ビルドと Wrangler のドライラン
+npm run check:cloudflare  # 課金につながる設定の検査、本番ビルド、Wrangler のドライラン
 npx wrangler dev --local # 任意。ローカル配信を確認し、Ctrl+C で終了
 ```
+
+`wrangler.jsonc` に静的アセットの配信に不要な設定（`main`、`cache`、`observability`、各種バインディングなど）を加えると、課金を防ぐため `npm run check:billing` が失敗する。必要な場合は料金を確認し、`scripts/check-cloudflare-billing.mjs` の許可リストを更新する。
 
 開発用の Shift+D は `npm run dev` で使える。本番ビルドでは無効にしている。
 セキュリティヘッダー（CSP など）は `public/_headers` で設定する。`npm run dev` と `npm run preview` には適用されないため、確認には `npx wrangler dev --local` を使う。
