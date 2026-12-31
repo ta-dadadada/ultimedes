@@ -15,7 +15,7 @@
     "check:cloudflare": "npm run build && wrangler deploy --dry-run"
   },
   "devDependencies": {
-    "typescript": "^5.7.3",
+    "typescript": "^7.1.2",
     "vite": "^6.1.0",
     "vitest": "^4.1.12",
     "wrangler": "^4.177.0"
