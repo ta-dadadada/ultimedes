@@ -45,7 +45,8 @@ npx wrangler dev --local # 任意。ローカル配信を確認し、Ctrl+C で�
 ### 公開する時の手順
 
 1. Cloudflare で workers.dev のサブドメインを確認し、同じアカウントに既存の `ultimedes` Worker がないか確認する。セーブはオリジンごとに分かれるため、告知前に正式な URL を決める。
-2. GitHub の Settings → Environments で `production` を作り、Deployment branches を `main` だけに制限する。その Environment secrets に `CLOUDFLARE_ACCOUNT_ID` と、対象アカウントの Workers Scripts 編集権限だけを持つ `CLOUDFLARE_API_TOKEN` を登録する（リポジトリ全体の Secrets には登録しない）。GitHub Free の非公開リポジトリでは Environment secrets とブランチ制限を使えないため、代わりにリポジトリの Secrets へ登録する（main 限定はワークフローの条件だけで守られる）。Cloudflare 側で Git 自動デプロイは設定しない。
+2. GitHub の Settings → Environments で `production` を作り、Deployment branches を `main` だけに制限する。その Environment secrets に `CLOUDFLARE_ACCOUNT_ID` と、対象アカウントの Workers だけを操作できる `CLOUDFLARE_API_TOKEN` を登録する（リポジトリ全体の Secrets には登録しない）。GitHub Free の非公開リポジトリでは Environment secrets とブランチ制限を使えないため、代わりにリポジトリの Secrets へ登録する（main 限定はワークフローの条件だけで守られる）。Cloudflare 側で Git 自動デプロイは設定しない。
+   - トークンのロールは、Worker を新規作成する初回だけ Workers Admin（Workers 全体）にする。初回の公開後は、対象を `ultimedes` だけ、ロールを Editor に下げる。
 3. GitHub の Actions で Cloudflare → Run workflow を開き、ブランチに `main` を選び、「検証後に main を本番公開する」にチェックを入れて実行する。
 4. 公開 URL で円周率の計算が進むことと、再読み込み後に進行が復元されることを確認する。Web Analytics を使う場合は公開先の確定後に別途設定し、`public/_headers` の CSP に計測用スクリプトと送信先の許可を追加する。
 
