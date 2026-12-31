@@ -1,0 +1,9 @@
+node_modules/
+dist/
+public/pi.wasm
+.DS_Store
+*.log
+public/wasm_exec.js
+.wrangler/
+.dev.vars*
+.env*
