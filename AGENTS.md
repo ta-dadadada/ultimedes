@@ -94,5 +94,6 @@ npm run test:wasm    # Run Go unit tests (go test -v ./wasm/...)
 npm run typecheck    # TypeScript strict check (tsc --noEmit)
 npm run test         # Vitest unit tests
 npm run build        # Full production build (Wasm + tsc + Vite)
+npm run check:billing # Fail if wrangler.jsonc goes beyond free static asset hosting; do not extend its allowlist without user approval
 npm run dev          # Build Wasm + start Vite dev server
 ```

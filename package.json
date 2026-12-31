@@ -12,7 +12,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check:cloudflare": "npm run build && wrangler deploy --dry-run"
+    "check:billing": "node scripts/check-cloudflare-billing.mjs",
+    "check:cloudflare": "npm run check:billing && npm run build && wrangler deploy --dry-run"
   },
   "devDependencies": {
     "typescript": "^7.1.2",
