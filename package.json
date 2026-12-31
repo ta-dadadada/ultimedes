@@ -1,0 +1,28 @@
+{
+  "name": "ultimedes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ULTIMEDES — 多角形近似から超越数へ、Go WebAssembly実CPU計算で巡るミニマル数学インクリメンタルゲーム",
+  "scripts": {
+    "build:wasm": "GOOS=js GOARCH=wasm go build -trimpath -o public/pi.wasm ./wasm && cp \"$(go env GOROOT)/lib/wasm/wasm_exec.js\" public/wasm_exec.js",
+    "test:wasm": "go test -v ./wasm/...",
+    "dev": "npm run build:wasm && vite",
+    "build": "npm run build:wasm && tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check:cloudflare": "npm run build && wrangler deploy --dry-run"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vite": "^6.1.0",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.177.0"
+  },
+  "overrides": {
+    "miniflare": {
+      "ws": "^8.23.4"
+    }
+  }
+}
